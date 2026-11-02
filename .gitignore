@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+.env.example
+.DS_Store
+
+# Terraform (patterns aligned with infra/terraform/.gitignore)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+infra/terraform/terraform.tfvars
+infra/terraform/terraform.tfvars.example
+infra/terraform/budget.yml
+
+PLAN.md

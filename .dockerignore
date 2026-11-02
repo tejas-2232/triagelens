@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/coverage
+.git
+.cursor
+infra/terraform
+*.log
+.env
