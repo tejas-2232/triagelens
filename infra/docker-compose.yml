@@ -34,7 +34,9 @@ services:
       - ../.env
     environment:
       PORT: 3000
-      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      # .env's DATABASE_URL points at localhost for host dev; in Compose the
+      # database is the postgres service.
+      DATABASE_URL: postgres://${POSTGRES_USER:-triagelens}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-triagelens}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       OTEL_SERVICE_NAME: triagelens-api
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318

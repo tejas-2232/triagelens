@@ -2,7 +2,8 @@
   "name": "triagelens",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "evals"
   ],
   "engines": {
     "node": ">=26"
@@ -16,9 +17,12 @@
     "test": "npm run test --workspaces --if-present",
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:seed": "npm run db:seed -w apps/api",
-    "compose:up": "docker compose -f infra/docker-compose.yml up --build -d",
-    "compose:down": "docker compose -f infra/docker-compose.yml down",
-    "compose:db": "docker compose -f infra/docker-compose.yml up -d postgres"
+    "db:seed:holdout": "npm run db:seed:holdout -w apps/api",
+    "eval": "npm run eval -w evals --",
+    "eval:holdout": "npm run eval -w evals -- --dataset holdout",
+    "compose:up": "docker compose --env-file .env -f infra/docker-compose.yml up --build -d",
+    "compose:down": "docker compose --env-file .env -f infra/docker-compose.yml down",
+    "compose:db": "docker compose --env-file .env -f infra/docker-compose.yml up -d postgres"
   },
   "allowScripts": {
     "esbuild": false,

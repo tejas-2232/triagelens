@@ -14,12 +14,12 @@ let sdk: NodeSDK | undefined;
  * Starts tracing. Exporter endpoint and sampling come from the standard
  * OTEL_* environment variables (OTEL_EXPORTER_OTLP_ENDPOINT, etc.).
  */
-export function startTelemetry(): void {
+export function startTelemetry(
+  serviceName = process.env.OTEL_SERVICE_NAME ?? "triagelens-api",
+): void {
   if (sdk || process.env.OTEL_SDK_DISABLED === "true") return;
   sdk = new NodeSDK({
-    resource: resourceFromAttributes({
-      [ATTR_SERVICE_NAME]: process.env.OTEL_SERVICE_NAME ?? "triagelens-api",
-    }),
+    resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: serviceName }),
     traceExporter: new OTLPTraceExporter(),
     instrumentations: [
       new HttpInstrumentation({

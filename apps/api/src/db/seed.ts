@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { loadConfig } from "../config.js";
 import { createTicketRepository } from "../tickets/repository.js";
 import type { CreateTicketInput } from "../tickets/schema.js";
-import { createDb } from "./client.js";
+import { createDb, type Db } from "./client.js";
 
 const sampleTickets: CreateTicketInput[] = [
   {
@@ -33,18 +34,52 @@ const sampleTickets: CreateTicketInput[] = [
   },
 ];
 
+// Same depth from src/db and dist/db; only run from a repo checkout.
+const holdoutPath = new URL("../../../../evals/datasets/holdout.jsonl", import.meta.url);
+
+/** The held-out eval cases as tickets, so the UI can triage unseen, labeled tickets. */
+function holdoutTickets(): CreateTicketInput[] {
+  return readFileSync(holdoutPath, "utf8")
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => {
+      const c = JSON.parse(line) as { id: string; subject: string; body: string };
+      return { subject: c.subject, body: c.body, customerEmail: `${c.id}@customers.example` };
+    });
+}
+
+async function seedSamples(db: Db) {
+  const existing = await db("tickets").count<{ count: string }[]>({ count: "*" });
+  if (Number(existing[0]?.count ?? 0) > 0) {
+    console.log("Tickets table already has data; skipping sample tickets");
+    return;
+  }
+  const repo = createTicketRepository(db);
+  for (const ticket of sampleTickets) await repo.create(ticket);
+  console.log(`Seeded ${sampleTickets.length} sample tickets`);
+}
+
+/** Adds holdout tickets that aren't already present; safe to re-run. */
+async function seedHoldout(db: Db) {
+  const repo = createTicketRepository(db);
+  let added = 0;
+  const tickets = holdoutTickets();
+  for (const ticket of tickets) {
+    const exists = await db("tickets")
+      .where({ subject: ticket.subject, body: ticket.body })
+      .first("id");
+    if (exists) continue;
+    await repo.create(ticket);
+    added++;
+  }
+  console.log(`Seeded ${added} holdout tickets (${tickets.length - added} already present)`);
+}
+
 const db = createDb(loadConfig().DATABASE_URL);
 
 try {
   await db.migrate.latest();
-  const existing = await db("tickets").count<{ count: string }[]>({ count: "*" });
-  if (Number(existing[0]?.count ?? 0) > 0) {
-    console.log("Tickets table already has data; skipping seed");
-  } else {
-    const repo = createTicketRepository(db);
-    for (const ticket of sampleTickets) await repo.create(ticket);
-    console.log(`Seeded ${sampleTickets.length} tickets`);
-  }
+  await (process.argv.includes("--holdout") ? seedHoldout(db) : seedSamples(db));
 } finally {
   await db.destroy();
 }

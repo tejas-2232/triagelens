@@ -1,9 +1,10 @@
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db/client.js";
+import { createEvalRepository } from "./evals/repository.js";
 import { createProvider } from "./llm/index.js";
 import { logger } from "./telemetry/logger.js";
-import { enableDefaultMetrics } from "./telemetry/metrics.js";
+import { enableDefaultMetrics, setEvalScoreSource } from "./telemetry/metrics.js";
 import { shutdownTelemetry } from "./telemetry/otel.js";
 import { createRetriever, loadKnowledgeBase } from "./triage/retrieval.js";
 
@@ -11,6 +12,8 @@ const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
 const retriever = createRetriever(loadKnowledgeBase(config.KB_DIR));
 enableDefaultMetrics();
+const evals = createEvalRepository(db);
+setEvalScoreSource(() => evals.latestScores());
 const app = createApp({
   db,
   provider: createProvider(config),

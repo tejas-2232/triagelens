@@ -1,5 +1,7 @@
+import { basename } from "node:path";
 import type { RequestHandler } from "express";
-import { Counter, Histogram, Registry, collectDefaultMetrics } from "prom-client";
+import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from "prom-client";
+import { logger } from "./logger.js";
 
 export const registry = new Registry();
 
@@ -48,6 +50,49 @@ export const llmCost = new Counter({
   labelNames: llmLabels,
   registers: [registry],
 });
+
+type EvalScoreSource = () => Promise<
+  { dataset: string; promptVersion: string; scores: Record<string, number> }[]
+>;
+let evalScoreSource: EvalScoreSource | undefined;
+
+/** `evals/datasets/holdout.jsonl` -> `holdout`. */
+const datasetLabel = (path: string) => basename(path).replace(/\.jsonl$/, "");
+
+/**
+ * Evals run as a separate CLI process, so this gauge is read from the latest
+ * stored run per dataset and prompt version each time /metrics is scraped.
+ */
+export const evalScore = new Gauge({
+  name: "eval_score",
+  help: "Pass rate (0-1) per scorer from the latest completed eval run per dataset and prompt version",
+  labelNames: ["dataset", "prompt_version", "scorer"] as const,
+  registers: [registry],
+  async collect() {
+    if (!evalScoreSource) return;
+    let runs: Awaited<ReturnType<EvalScoreSource>>;
+    try {
+      runs = await evalScoreSource();
+    } catch (err) {
+      // Keep the last values rather than failing the whole scrape.
+      logger.warn({ err }, "failed to load eval scores for /metrics");
+      return;
+    }
+    this.reset();
+    for (const run of runs) {
+      for (const [scorer, value] of Object.entries(run.scores)) {
+        this.set(
+          { dataset: datasetLabel(run.dataset), prompt_version: run.promptVersion, scorer },
+          value,
+        );
+      }
+    }
+  },
+});
+
+export function setEvalScoreSource(source: EvalScoreSource | undefined): void {
+  evalScoreSource = source;
+}
 
 export interface LlmCallMetrics {
   provider: string;
