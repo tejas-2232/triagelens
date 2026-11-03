@@ -89,6 +89,18 @@ button.secondary {
   border-color: #d0d7de;
 }
 
+.trace-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+button.trace-id-copy {
+  padding: 0.15rem 0.45rem;
+  font-size: 0.75rem;
+}
+
 button.danger {
   background: #fff;
   color: #cf222e;
