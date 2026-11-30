@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, traceUrl, type PromptInfo, type Triage } from "../api";
+import { api, type PromptInfo, type Triage } from "../api";
+import { TraceLink } from "./TraceLink";
 
 const statusLabels: Record<Triage["status"], string> = {
   succeeded: "succeeded",
@@ -97,7 +98,7 @@ export function TriagePanel({ ticketId }: { ticketId: string }) {
                   <td>{t.result ? `${t.result.category} / ${t.result.priority}` : "—"}</td>
                   <td>{t.latencyMs} ms</td>
                   <td>
-                    {t.traceId ? <TraceIdActions traceId={t.traceId} compact /> : "—"}
+                    {t.traceId ? <TraceLink traceId={t.traceId} compact /> : "—"}
                   </td>
                 </tr>
               ))}
@@ -118,7 +119,7 @@ function TriageResultView({ triage }: { triage: Triage }) {
       {triage.traceId && (
         <>
           {" · "}
-          <TraceIdActions traceId={triage.traceId} />
+          <TraceLink traceId={triage.traceId} />
         </>
       )}
     </p>
@@ -161,36 +162,5 @@ function TriageResultView({ triage }: { triage: Triage }) {
       )}
       {meta}
     </div>
-  );
-}
-
-function TraceIdActions({ traceId, compact = false }: { traceId: string; compact?: boolean }) {
-  const [copied, setCopied] = useState(false);
-
-  async function copyTraceId() {
-    try {
-      await navigator.clipboard.writeText(traceId);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.prompt("Copy trace ID:", traceId);
-    }
-  }
-
-  return (
-    <span className="trace-id">
-      <a href={traceUrl(traceId)} target="_blank" rel="noreferrer" title={traceId}>
-        {compact ? `${traceId.slice(0, 8)}…` : "View trace in Jaeger"}
-      </a>
-      <button
-        type="button"
-        className="secondary trace-id-copy"
-        onClick={() => void copyTraceId()}
-        aria-label="Copy full trace ID"
-        title={`Copy: ${traceId}`}
-      >
-        {copied ? "Copied" : "Copy ID"}
-      </button>
-    </span>
   );
 }

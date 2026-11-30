@@ -1,5 +1,5 @@
-import { basename } from "node:path";
 import type { RequestHandler } from "express";
+import { datasetName } from "../evals/repository.js";
 import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from "prom-client";
 import { logger } from "./logger.js";
 
@@ -56,9 +56,6 @@ type EvalScoreSource = () => Promise<
 >;
 let evalScoreSource: EvalScoreSource | undefined;
 
-/** `evals/datasets/holdout.jsonl` -> `holdout`. */
-const datasetLabel = (path: string) => basename(path).replace(/\.jsonl$/, "");
-
 /**
  * Evals run as a separate CLI process, so this gauge is read from the latest
  * stored run per dataset and prompt version each time /metrics is scraped.
@@ -82,7 +79,7 @@ export const evalScore = new Gauge({
     for (const run of runs) {
       for (const [scorer, value] of Object.entries(run.scores)) {
         this.set(
-          { dataset: datasetLabel(run.dataset), prompt_version: run.promptVersion, scorer },
+          { dataset: datasetName(run.dataset), prompt_version: run.promptVersion, scorer },
           value,
         );
       }

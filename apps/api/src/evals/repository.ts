@@ -88,10 +88,74 @@ interface EvalRunRow {
 
 export interface EvalRunRecord extends NewEvalRun, EvalRunSummary {
   id: string;
+  /** Dataset file name without directory or extension, e.g. `holdout`. */
+  datasetName: string;
   status: EvalRunStatus;
   error: string | null;
   startedAt: Date;
   finishedAt: Date | null;
+}
+
+interface EvalResultRow {
+  id: string;
+  run_id: string;
+  case_id: string;
+  tags: string[];
+  subject: string;
+  body: string;
+  expected: ExpectedTriage;
+  status: TriageStatus;
+  output: TriageOutput | null;
+  error: string | null;
+  response_text: string | null;
+  scores: ScoreResult[];
+  passed: boolean;
+  latency_ms: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: string;
+  trace_id: string | null;
+  created_at: Date;
+}
+
+export interface EvalResultRecord extends NewEvalResult {
+  id: string;
+  runId: string;
+  createdAt: Date;
+}
+
+export interface ListEvalRunsQuery {
+  datasetName?: string;
+  promptVersion?: string;
+  limit: number;
+}
+
+/** `evals/datasets/holdout.jsonl` -> `holdout`. */
+export function datasetName(path: string): string {
+  return path.replace(/^.*\//, "").replace(/\.jsonl$/, "");
+}
+
+function toResultRecord(row: EvalResultRow): EvalResultRecord {
+  return {
+    id: row.id,
+    runId: row.run_id,
+    caseId: row.case_id,
+    tags: row.tags,
+    subject: row.subject,
+    body: row.body,
+    expected: row.expected,
+    status: row.status,
+    output: row.output,
+    error: row.error,
+    responseText: row.response_text,
+    scores: row.scores,
+    passed: row.passed,
+    latencyMs: row.latency_ms,
+    usage: { inputTokens: row.input_tokens, outputTokens: row.output_tokens },
+    costUsd: Number(row.cost_usd),
+    traceId: row.trace_id,
+    createdAt: row.created_at,
+  };
 }
 
 function toRunRecord(row: EvalRunRow): EvalRunRecord {
@@ -102,6 +166,7 @@ function toRunRecord(row: EvalRunRow): EvalRunRecord {
     provider: row.provider,
     model: row.model,
     dataset: row.dataset,
+    datasetName: datasetName(row.dataset),
     datasetSha256: row.dataset_sha256,
     caseCount: row.case_count,
     latencyBudgetMs: row.latency_budget_ms,
@@ -181,6 +246,35 @@ export function createEvalRepository(db: Db) {
       await db("eval_runs")
         .where({ id })
         .update({ status: "failed", error, finished_at: db.fn.now() });
+    },
+
+    /** Newest first. */
+    async listRuns(query: ListEvalRunsQuery): Promise<EvalRunRecord[]> {
+      const rows = await db<EvalRunRow>("eval_runs")
+        .modify((q) => {
+          if (query.datasetName) {
+            q.whereRaw("regexp_replace(dataset, '^.*/', '') = ?", [`${query.datasetName}.jsonl`]);
+          }
+          if (query.promptVersion) q.where({ prompt_version: query.promptVersion });
+        })
+        .orderBy([
+          { column: "started_at", order: "desc" },
+          { column: "id", order: "desc" },
+        ])
+        .limit(query.limit);
+      return rows.map(toRunRecord);
+    },
+
+    async getRun(id: string): Promise<EvalRunRecord | undefined> {
+      const row = await db<EvalRunRow>("eval_runs").where({ id }).first();
+      return row && toRunRecord(row);
+    },
+
+    async listResults(runId: string): Promise<EvalResultRecord[]> {
+      const rows = await db<EvalResultRow>("eval_results")
+        .where({ run_id: runId })
+        .orderBy("case_id");
+      return rows.map(toResultRecord);
     },
 
     /** Scores of the most recent completed run for each dataset and prompt version. */

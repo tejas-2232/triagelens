@@ -63,6 +63,83 @@ export interface PromptInfo {
   description: string;
 }
 
+export type EvalRunStatus = "running" | "completed" | "failed";
+export type ScoreStatus = "pass" | "fail" | "skip";
+
+export interface EvalRun {
+  id: string;
+  status: EvalRunStatus;
+  promptVersion: string;
+  provider: string;
+  model: string;
+  dataset: string;
+  datasetName: string;
+  datasetSha256: string;
+  caseCount: number;
+  latencyBudgetMs: number;
+  gitSha: string | null;
+  /** Pass rate (0-1) per scorer plus "overall". */
+  scores: Record<string, number>;
+  passedCases: number;
+  usage: { inputTokens: number; outputTokens: number };
+  costUsd: number;
+  latencyP50Ms: number | null;
+  latencyP95Ms: number | null;
+  error: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface ScoreResult {
+  scorer: string;
+  status: ScoreStatus;
+  detail?: string;
+}
+
+export interface EvalResult {
+  id: string;
+  caseId: string;
+  tags: string[];
+  subject: string;
+  body: string;
+  expected: { category: string; priority: string; citation: string | null };
+  status: TriageStatus;
+  output: TriageResult | null;
+  error: string | null;
+  responseText: string | null;
+  scores: ScoreResult[];
+  passed: boolean;
+  latencyMs: number;
+  usage: { inputTokens: number; outputTokens: number };
+  costUsd: number;
+  traceId: string | null;
+}
+
+export type CaseChange =
+  | "regressed"
+  | "fixed"
+  | "still_failing"
+  | "added"
+  | "removed"
+  | "still_passing";
+
+export interface EvalComparison {
+  base: EvalRun;
+  head: EvalRun;
+  sameDataset: boolean;
+  scores: { scorer: string; base: number | null; head: number | null; delta: number | null }[];
+  counts: Record<CaseChange, number>;
+  cases: {
+    caseId: string;
+    subject: string;
+    tags: string[];
+    expected: EvalResult["expected"];
+    change: CaseChange;
+    base: EvalResult | null;
+    head: EvalResult | null;
+  }[];
+}
+
 interface ValidationIssue {
   path: (string | number)[];
   message: string;
@@ -127,4 +204,17 @@ export const api = {
       throw err;
     }
   },
+  listEvalRuns(params: { dataset?: string; promptVersion?: string; limit?: number } = {}) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== "") query.set(key, String(value));
+    }
+    return request<{ items: EvalRun[] }>(`/api/evals/runs?${query}`);
+  },
+  getEvalRun: (id: string) =>
+    request<{ run: EvalRun; results: EvalResult[] }>(`/api/evals/runs/${id}`),
+  compareEvalRuns: (base: string, head: string) =>
+    request<EvalComparison>(
+      `/api/evals/compare?${new URLSearchParams({ base, head })}`,
+    ),
 };

@@ -4,6 +4,8 @@ import type { Db } from "./db/client.js";
 import { errorHandler, notFoundHandler } from "./errors.js";
 import type { PromptVersion } from "./llm/prompts/index.js";
 import type { LlmProvider } from "./llm/provider.js";
+import { createEvalRepository } from "./evals/repository.js";
+import { evalsRouter } from "./routes/evals.js";
 import { ticketsRouter } from "./routes/tickets.js";
 import { promptsRouter, triageRouter } from "./routes/triage.js";
 import { logger } from "./telemetry/logger.js";
@@ -52,6 +54,7 @@ export function createApp({ db, provider, retriever, defaultPromptVersion }: App
   app.use("/api/tickets", ticketsRouter(createTicketRepository(db)));
   app.use("/api/tickets", triageRouter(triageService));
   app.use("/api/prompts", promptsRouter(defaultPromptVersion));
+  app.use("/api/evals", evalsRouter(createEvalRepository(db)));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

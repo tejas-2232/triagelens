@@ -11,6 +11,7 @@ export function Layout() {
           <NavLink to="/" end>
             Tickets
           </NavLink>
+          <NavLink to="/evals">Evals</NavLink>
         </nav>
       </header>
       <main className="container">

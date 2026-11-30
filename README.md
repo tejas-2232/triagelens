@@ -27,6 +27,14 @@ For the full product vision (eval harness, CI gate, eval UI), see [PLAN.md](./PL
 - **React + Vite** SPA with React Router.
 - **Tickets list** — create tickets, open detail.
 - **Ticket detail** — view, edit, delete; **Triage** panel to pick a prompt version, run triage, view history, usage/cost, and link to **Jaeger** for the trace.
+- **Evals** (`/evals`) — runs list filtered by dataset and prompt; run detail with per-scorer scores, per-category pass counts, and failing cases (expected vs actual, failed checks, Jaeger trace); side-by-side compare of two runs showing regressed / fixed cases and score deltas.
+
+### Evals (`evals/`)
+
+- **Datasets** — golden `evals/datasets/triage.jsonl` (51 cases) and held-out `holdout.jsonl` (30 cases), mostly relabelled Polaris Support Tickets (CC BY-SA 4.0); see `evals/datasets/README.md`.
+- **Scorers** — schema validity, category match, priority match, citation present, latency budget.
+- **Runner** — `npm run eval -- --prompt v2` (golden) or `npm run eval:holdout -- --prompt v2`; results land in `eval_runs` / `eval_results`, each case is traced (`triagelens-evals` service in Jaeger when `OTEL_EXPORTER_OTLP_ENDPOINT` is set), and the latest scores are exported as the `eval_score` Prometheus metric shown in Grafana.
+- **API** — `GET /api/evals/runs`, `GET /api/evals/runs/:id`, `GET /api/evals/compare?base=&head=`.
 
 ### Knowledge base
 
@@ -47,9 +55,7 @@ For the full product vision (eval harness, CI gate, eval UI), see [PLAN.md](./PL
 
 Planned in [PLAN.md](./PLAN.md) but not in the tree yet:
 
-- Golden eval dataset, scorers, eval runner, and baseline regression gate
-- Eval UI (runs, compare prompt versions)
-- GitHub Actions CI
+- Baseline regression gate and GitHub Actions CI
 - Real LLM provider adapter and optional LLM-as-judge scorer
 
 ## Getting started
