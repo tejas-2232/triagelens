@@ -17,5 +17,3 @@ crash.log
 infra/terraform/terraform.tfvars
 infra/terraform/terraform.tfvars.example
 infra/terraform/budget.yml
-
-PLAN.md
